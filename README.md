@@ -2,7 +2,7 @@
 
 This project predicts how many charge cycles a lithium-ion cell will last, using only its first 100 cycles. I reproduce the paper's simplest model on public lab data, try a bigger one, and test both on a batch of cells that was cycled a year later.
 
-Try it: [battery-cycle-life.streamlit.app](https://battery-cycle-life.streamlit.app/). Pick a cell and compare both models with how long it really lasted.
+Try it: [battery-cycle-life.streamlit.app](https://battery-cycle-life.streamlit.app/). Pick a cell and compare both models with how long it really lasted. The app runs on Streamlit's free tier, which puts it to sleep when nobody has opened it for a while, so the first load can take a minute or two.
 
 ## The problem
 
