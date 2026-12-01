@@ -29,16 +29,16 @@ def load_data():
     cycles = pd.read_parquet(DATA / "capacity.parquet")
     curves = pd.read_parquet(DATA / "delta_q.parquet")
     voltage = np.load(DATA / "voltage.npy")
-    return cells, cells, cycles, curves, voltage
+    return cells, cycles, curves, voltage
 
 
 @st.cache_resource
 def load_models():
     # the two models from notebooks 09 and 11, saved by scripts/save_models.py
     info = json.loads((MODELS / "info.json").read_text())
-    if info["scikit-learn"] != sklearn.__version__:
-        st.warning(f"The models were saved with scikit-learn {info['scikit-learn']}, this is {sklearn.__version__}.")
-    return joblib.load(MODELS / "line.joblib"), joblib.load(MODELS / "elastic_net.joblib")
+    line = joblib.load(MODELS / "line.joblib")
+    net = joblib.load(MODELS / "elastic_net.joblib")
+    return line, net, info["scikit-learn"]
 
 
 def cell_order(cell_id):
@@ -46,9 +46,9 @@ def cell_order(cell_id):
     return int(batch), int(number)
 
 
-cells, features, cycles, curves, voltage = load_data()
-line, net = load_models()
-train_ids = features.index[features["split"] == "train"]
+cells, cycles, curves, voltage = load_data()
+line, net, saved_with = load_models()
+train_ids = cells.index[cells["split"] == "train"]
 
 st.title("How long will this battery cell last?")
 st.write(
@@ -56,15 +56,20 @@ st.write(
     "before its capacity drops to 80%. Pick a cell to see its data, what two models predict, and how long it really lasted. "
     "The data is the 124 cells from Severson et al. (2019)."
 )
+st.caption("On a phone, the cell picker is in the menu behind the » at the top left.")
+
+# shown on every run, not only the first one, if the installed version differs
+if saved_with != sklearn.__version__:
+    st.warning(f"The models were saved with scikit-learn {saved_with}, this is {sklearn.__version__}.")
 
 with st.sidebar:
     set_name = st.radio("Cells", list(SETS))
-    ids = sorted(features.index[features["split"] == SETS[set_name]], key=cell_order)
+    ids = sorted(cells.index[cells["split"] == SETS[set_name]], key=cell_order)
     cell = st.selectbox("Cell", ids)
     st.caption(f"Charging policy: {cells.loc[cell, 'policy']}")
     st.caption(f"Batch {cells.loc[cell, 'batch']}")
 
-row = features.loc[[cell]]
+row = cells.loc[[cell]]
 actual = row["cycle_life"].item()
 pred_line = 10 ** line.predict(row[["log_var"]])[0]
 pred_net = 10 ** net.predict(row[ALL])[0]
@@ -120,6 +125,6 @@ with right:
 with st.expander("The six features of this cell"):
     table = pd.DataFrame({
         "this cell": row[ALL].iloc[0],
-        "training median": features.loc[train_ids, ALL].median(),
+        "training median": cells.loc[train_ids, ALL].median(),
     })
     st.dataframe(table.style.format("{:.4f}"))
